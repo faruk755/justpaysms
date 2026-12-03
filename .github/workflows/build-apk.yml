@@ -35,41 +35,51 @@ steps:
     with:
       gradle-version: '8.9'
 
-  - name: Check source ZIP
+  - name: Check ZIP Permission and Integrity
     run: |
       set -e
       test -f JPSMS_Android_Source.zip
+      chmod 644 JPSMS_Android_Source.zip
       unzip -t JPSMS_Android_Source.zip
 
-  - name: Extract Android source ZIP
+  - name: Clean Old Folders
+    run: |
+      set -e
+      rm -rf android
+      rm -rf /tmp/jpsms_source
+      mkdir -p android
+      mkdir -p /tmp/jpsms_source
+      chmod -R u+rwX android /tmp/jpsms_source
+
+  - name: Extract Android Source ZIP
     run: |
       set -e
 
-      rm -rf android /tmp/jpsms_source
-
-      mkdir -p android
-      mkdir -p /tmp/jpsms_source
-
       unzip -oq JPSMS_Android_Source.zip -d /tmp/jpsms_source
 
-      if [ -f /tmp/jpsms_source/settings.gradle ] || [ -f /tmp/jpsms_source/settings.gradle.kts ]; then
-        cp -a /tmp/jpsms_source/. android/
-      elif [ -f /tmp/jpsms_source/android/settings.gradle ] || [ -f /tmp/jpsms_source/android/settings.gradle.kts ]; then
-        cp -a /tmp/jpsms_source/android/. android/
-      else
-        echo "ERROR: Android Gradle project not found"
-        find /tmp/jpsms_source -maxdepth 5 -type f
+      PROJECT_DIR=$(find /tmp/jpsms_source -type f -name settings.gradle -o -name settings.gradle.kts -print -quit)
+
+      if [ -z "$PROJECT_DIR" ]; then
+        echo "ERROR: settings.gradle not found in ZIP"
+        find /tmp/jpsms_source -maxdepth 6 -type f
         exit 1
       fi
+
+      PROJECT_DIR=$(dirname "$PROJECT_DIR")
+
+      cp -a "$PROJECT_DIR"/. android/
+
+      chmod -R u+rwX android
 
       if [ ! -f android/app/build.gradle ] && [ ! -f android/app/build.gradle.kts ]; then
         echo "ERROR: app/build.gradle not found"
         exit 1
       fi
 
-      echo "Android source extracted successfully"
+      echo "Source extraction successful"
+      ls -la android
 
-  - name: Build debug APK
+  - name: Build Debug APK
     run: |
       gradle -p android assembleDebug --no-daemon
 
@@ -77,9 +87,10 @@ steps:
     run: |
       set -e
       test -f android/app/build/outputs/apk/debug/app-debug.apk
+      chmod 644 android/app/build/outputs/apk/debug/app-debug.apk
       ls -lh android/app/build/outputs/apk/debug/app-debug.apk
 
-  - name: Upload APK artifact
+  - name: Upload APK Artifact
     uses: actions/upload-artifact@v4
     with:
       name: JPSMS-debug-apk
