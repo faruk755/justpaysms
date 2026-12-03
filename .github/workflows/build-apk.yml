@@ -1,12 +1,11 @@
 name: JPSMS Android APK Build
 
-"on":
+on:
 workflow_dispatch:
-
 push:
 paths:
-- "JPSMS_Android_Source.zip"
-- ".github/workflows/build-apk.yml"
+- 'JPSMS_Android_Source.zip'
+- '.github/workflows/build-apk.yml'
 
 permissions:
 contents: read
@@ -24,7 +23,7 @@ steps:
     uses: actions/setup-java@v4
     with:
       distribution: temurin
-      java-version: "17"
+      java-version: '17'
 
   - name: Set up Android SDK
     uses: android-actions/setup-android@v4
@@ -35,7 +34,7 @@ steps:
   - name: Set up Gradle
     uses: gradle/actions/setup-gradle@v4
     with:
-      gradle-version: "8.9"
+      gradle-version: '8.9'
 
   - name: Check ZIP
     run: |
@@ -47,6 +46,8 @@ steps:
       set -e
 
       rm -rf android
+      rm -rf /tmp/jpsms_source
+
       mkdir -p /tmp/jpsms_source
       mkdir -p android
 
