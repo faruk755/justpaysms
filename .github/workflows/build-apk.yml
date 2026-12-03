@@ -1,79 +1,82 @@
 name: JPSMS Android APK Build
 
 "on":
-  workflow_dispatch:
+workflow_dispatch:
 
-  push:
-    paths:
-      - "JPSMS_Android_Source.zip"
-      - ".github/workflows/build-apk.yml"
+push:
+paths:
+- "JPSMS_Android_Source.zip"
+- ".github/workflows/build-apk.yml"
 
 permissions:
-  contents: read
+contents: read
 
 jobs:
-  build:
-    name: Build JPSMS APK
-    runs-on: ubuntu-latest
+build:
+name: Build JPSMS APK
+runs-on: ubuntu-latest
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
+  - name: Set up JDK 17
+    uses: actions/setup-java@v4
+    with:
+      distribution: temurin
+      java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+  - name: Set up Android SDK
+    uses: android-actions/setup-android@v4
+    with:
+      packages: "platform-tools"
+      log-accepted-android-sdk-licenses: "false"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
+  - name: Set up Gradle
+    uses: gradle/actions/setup-gradle@v4
+    with:
+      gradle-version: "8.9"
 
-      - name: Check ZIP
-        run: |
-          test -f JPSMS_Android_Source.zip
-          unzip -t JPSMS_Android_Source.zip
+  - name: Check ZIP
+    run: |
+      test -f JPSMS_Android_Source.zip
+      unzip -t JPSMS_Android_Source.zip
 
-      - name: Extract Android Source
-        run: |
-          set -e
+  - name: Extract Android Source
+    run: |
+      set -e
 
-          rm -rf android
-          mkdir -p /tmp/jpsms_source
-          mkdir -p android
+      rm -rf android
+      mkdir -p /tmp/jpsms_source
+      mkdir -p android
 
-          unzip -oq JPSMS_Android_Source.zip -d /tmp/jpsms_source
+      unzip -oq JPSMS_Android_Source.zip -d /tmp/jpsms_source
 
-          if [ -f /tmp/jpsms_source/settings.gradle ] || [ -f /tmp/jpsms_source/settings.gradle.kts ]; then
-            cp -a /tmp/jpsms_source/. android/
-          elif [ -f /tmp/jpsms_source/android/settings.gradle ] || [ -f /tmp/jpsms_source/android/settings.gradle.kts ]; then
-            cp -a /tmp/jpsms_source/android/. android/
-          else
-            echo "Android Gradle project not found"
-            find /tmp/jpsms_source -maxdepth 4 -type f
-            exit 1
-          fi
+      if [ -f /tmp/jpsms_source/settings.gradle ] || [ -f /tmp/jpsms_source/settings.gradle.kts ]; then
+        cp -a /tmp/jpsms_source/. android/
+      elif [ -f /tmp/jpsms_source/android/settings.gradle ] || [ -f /tmp/jpsms_source/android/settings.gradle.kts ]; then
+        cp -a /tmp/jpsms_source/android/. android/
+      else
+        echo "Android Gradle project not found"
+        find /tmp/jpsms_source -maxdepth 4 -type f
+        exit 1
+      fi
 
-          test -f android/app/build.gradle -o -f android/app/build.gradle.kts
+      test -f android/app/build.gradle -o -f android/app/build.gradle.kts
 
-      - name: Build Debug APK
-        run: |
-          gradle -p android assembleDebug --no-daemon
+  - name: Build Debug APK
+    run: |
+      gradle -p android assembleDebug --no-daemon
 
-      - name: Verify APK
-        run: |
-          test -f android/app/build/outputs/apk/debug/app-debug.apk
-          ls -lh android/app/build/outputs/apk/debug/app-debug.apk
+  - name: Verify APK
+    run: |
+      test -f android/app/build/outputs/apk/debug/app-debug.apk
+      ls -lh android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: JPSMS-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
+  - name: Upload APK
+    uses: actions/upload-artifact@v4
+    with:
+      name: JPSMS-debug-apk
+      path: android/app/build/outputs/apk/debug/app-debug.apk
+      if-no-files-found: error
+      retention-days: 30
