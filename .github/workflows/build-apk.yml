@@ -37,7 +37,7 @@ steps:
     with:
       gradle-version: "8.9"
 
-  - name: Check Android Source ZIP
+  - name: Check ZIP
     run: |
       set -e
       test -f JPSMS_Android_Source.zip
@@ -47,18 +47,17 @@ steps:
     run: |
       set -e
 
-      rm -rf android
-      rm -rf /tmp/jpsms_source
-
-      mkdir -p android
-      mkdir -p /tmp/jpsms_source
+      rm -rf android /tmp/jpsms_source
+      mkdir -p android /tmp/jpsms_source
 
       unzip -oq JPSMS_Android_Source.zip -d /tmp/jpsms_source
 
       if [ -f /tmp/jpsms_source/settings.gradle ] || [ -f /tmp/jpsms_source/settings.gradle.kts ]; then
         cp -a /tmp/jpsms_source/. android/
+
       elif [ -f /tmp/jpsms_source/android/settings.gradle ] || [ -f /tmp/jpsms_source/android/settings.gradle.kts ]; then
         cp -a /tmp/jpsms_source/android/. android/
+
       else
         echo "ERROR: Android Gradle project not found"
         find /tmp/jpsms_source -maxdepth 5 -type f
@@ -67,24 +66,33 @@ steps:
 
       test -f android/app/build.gradle -o -f android/app/build.gradle.kts
 
-      echo "Source extraction successful"
+      echo "Android Source extracted successfully"
 
   - name: Build Debug APK
     run: |
-      gradle -p android assembleDebug --no-daemon
+      set -e
+
+      if [ -f android/gradlew ]; then
+        chmod +x android/gradlew
+        cd android
+        ./gradlew assembleDebug --no-daemon
+      else
+        gradle -p android assembleDebug --no-daemon
+      fi
 
   - name: Verify APK
     run: |
       APK="android/app/build/outputs/apk/debug/app-debug.apk"
 
       if [ ! -f "$APK" ]; then
-        echo "APK NOT FOUND"
+        echo "ERROR: APK not generated"
         exit 1
       fi
 
+      echo "APK BUILD SUCCESSFUL"
       ls -lh "$APK"
 
-  - name: Upload APK Artifact
+  - name: Upload APK
     uses: actions/upload-artifact@v4
     with:
       name: JPSMS-debug-apk
