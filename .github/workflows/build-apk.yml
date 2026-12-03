@@ -1,88 +1,79 @@
 name: JPSMS Android APK Build
 
-on:
-workflow_dispatch:
-push:
-paths:
-- 'JPSMS_Android_Source.zip'
-- '.github/workflows/build-apk.yml'
+"on":
+  workflow_dispatch:
+
+  push:
+    paths:
+      - "JPSMS_Android_Source.zip"
+      - ".github/workflows/build-apk.yml"
 
 permissions:
-contents: read
+  contents: read
 
 jobs:
-build:
-runs-on: ubuntu-latest
+  build:
+    name: Build JPSMS APK
+    runs-on: ubuntu-latest
 
-steps:
-  - name: Checkout repository
-    uses: actions/checkout@v4
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-  - name: Set up JDK 17
-    uses: actions/setup-java@v4
-    with:
-      distribution: temurin
-      java-version: '17'
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
 
-  - name: Set up Gradle
-    uses: gradle/actions/setup-gradle@v4
-    with:
-      gradle-version: '8.9'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-  - name: Check Android Source ZIP
-    run: |
-      test -f JPSMS_Android_Source.zip
-      unzip -t JPSMS_Android_Source.zip
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
 
-  - name: Extract Android source ZIP
-    run: |
-      set -e
+      - name: Check ZIP
+        run: |
+          test -f JPSMS_Android_Source.zip
+          unzip -t JPSMS_Android_Source.zip
 
-      rm -rf android
-      rm -rf /tmp/jpsms_source
+      - name: Extract Android Source
+        run: |
+          set -e
 
-      mkdir -p /tmp/jpsms_source
-      mkdir -p android
+          rm -rf android
+          mkdir -p /tmp/jpsms_source
+          mkdir -p android
 
-      unzip -oq JPSMS_Android_Source.zip -d /tmp/jpsms_source
+          unzip -oq JPSMS_Android_Source.zip -d /tmp/jpsms_source
 
-      if [ -f /tmp/jpsms_source/settings.gradle ] || [ -f /tmp/jpsms_source/settings.gradle.kts ]; then
-          cp -a /tmp/jpsms_source/. android/
+          if [ -f /tmp/jpsms_source/settings.gradle ] || [ -f /tmp/jpsms_source/settings.gradle.kts ]; then
+            cp -a /tmp/jpsms_source/. android/
+          elif [ -f /tmp/jpsms_source/android/settings.gradle ] || [ -f /tmp/jpsms_source/android/settings.gradle.kts ]; then
+            cp -a /tmp/jpsms_source/android/. android/
+          else
+            echo "Android Gradle project not found"
+            find /tmp/jpsms_source -maxdepth 4 -type f
+            exit 1
+          fi
 
-      elif [ -f /tmp/jpsms_source/android/settings.gradle ] || [ -f /tmp/jpsms_source/android/settings.gradle.kts ]; then
-          cp -a /tmp/jpsms_source/android/. android/
+          test -f android/app/build.gradle -o -f android/app/build.gradle.kts
 
-      else
-          echo "ERROR: Android Gradle project not found in ZIP"
-          find /tmp/jpsms_source -maxdepth 4 -type f
-          exit 1
-      fi
+      - name: Build Debug APK
+        run: |
+          gradle -p android assembleDebug --no-daemon
 
-      test -f android/app/build.gradle -o -f android/app/build.gradle.kts
+      - name: Verify APK
+        run: |
+          test -f android/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh android/app/build/outputs/apk/debug/app-debug.apk
 
-      echo "Android source extracted successfully."
-
-      ls -la android
-
-  - name: Build debug APK
-    run: |
-      gradle -p android assembleDebug --no-daemon
-
-  - name: Verify APK
-    run: |
-      APK="android/app/build/outputs/apk/debug/app-debug.apk"
-
-      if [ ! -f "$APK" ]; then
-        echo "ERROR: APK file not generated."
-        exit 1
-      fi
-
-      ls -lh "$APK"
-
-  - name: Upload APK artifact
-    uses: actions/upload-artifact@v4
-    with:
-      name: JPSMS-debug-apk
-      path: android/app/build/outputs/apk/debug/app-debug.apk
-      if-no-files-found: error
-      retention-days: 30
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: JPSMS-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
